@@ -6,13 +6,26 @@ import pandas as pd
 # 1. HÀM KẾT NỐI DATABASE MYSQL
 # -------------------------------------------------------------
 def get_db_connection():
-    return mysql.connector.connect(
-        host="localhost",
-        port=3306,
-        user="root",
-        password="123456",  # Mật khẩu MySQL của bạn
-        database="danhmuc3cophieu"
-    )
+    # Ưu tiên đọc từ st.secrets (cho Streamlit Cloud)
+    # Nếu không có, dùng giá trị mặc định (cho localhost)
+    try:
+        db_config = st.secrets["mysql"]
+        return mysql.connector.connect(
+            host=db_config["host"],
+            port=int(db_config.get("port", 3306)),
+            user=db_config["user"],
+            password=db_config["password"],
+            database=db_config["database"]
+        )
+    except (KeyError, FileNotFoundError):
+        # Fallback cho chạy local
+        return mysql.connector.connect(
+            host="localhost",
+            port=3306,
+            user="root",
+            password="123456",
+            database="danhmuc3cophieu"
+        )
 
 # -------------------------------------------------------------
 # 2. HÀM LƯU LỊCH SỬ VÀO DATABASE
