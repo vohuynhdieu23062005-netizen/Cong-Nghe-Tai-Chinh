@@ -5,9 +5,27 @@ import pandas as pd
 # -------------------------------------------------------------
 # 1. HÀM KẾT NỐI DATABASE MYSQL
 # -------------------------------------------------------------
+def is_mysql_configured():
+    """Kiểm tra MySQL đã được cấu hình chưa."""
+    try:
+        _ = st.secrets["mysql"]
+        return True
+    except (KeyError, FileNotFoundError):
+        # Kiểm tra localhost có sẵn không
+        try:
+            conn = mysql.connector.connect(
+                host="localhost", port=3306,
+                user="root", password="123456",
+                database="danhmuc3cophieu",
+                connection_timeout=3
+            )
+            conn.close()
+            return True
+        except Exception:
+            return False
+
 def get_db_connection():
-    # Ưu tiên đọc từ st.secrets (cho Streamlit Cloud)
-    # Nếu không có, dùng giá trị mặc định (cho localhost)
+    """Kết nối MySQL. Ưu tiên st.secrets, fallback localhost."""
     try:
         db_config = st.secrets["mysql"]
         return mysql.connector.connect(
@@ -18,7 +36,6 @@ def get_db_connection():
             database=db_config["database"]
         )
     except (KeyError, FileNotFoundError):
-        # Fallback cho chạy local
         return mysql.connector.connect(
             host="localhost",
             port=3306,
@@ -90,15 +107,19 @@ w2 = st.sidebar.number_input("Tỷ trọng CP 2 (%)", value=30)
 cp3 = st.sidebar.text_input("Mã CP 3", "TCB.VN")
 w3 = st.sidebar.number_input("Tỷ trọng CP 3 (%)", value=30)
 
+# Kiểm tra MySQL có sẵn không (cache để không check mỗi lần rerun)
+MYSQL_AVAILABLE = is_mysql_configured()
+
 # Nút thực hiện Phân tích & Lưu Lịch sử
 if st.sidebar.button("🚀 Phân Tích & Lưu"):
     if w1 + w2 + w3 != 100:
         st.error("⚠️ Tổng tỷ trọng 3 cổ phiếu phải bằng 100%!")
+    elif not MYSQL_AVAILABLE:
+        st.warning("⚠️ Chưa cấu hình MySQL. Vào Settings → Secrets trên Streamlit Cloud để thêm thông tin kết nối MySQL.")
     else:
-        # Gọi đúng tên hàm lưu lịch sử vào MySQL
         if save_search_history(cp1, w1, cp2, w2, cp3, w3):
             st.success("✅ Đã lưu lịch sử tra cứu vào CSDL!")
-            st.rerun()  # Refresh để hiển thị lịch sử mới
+            st.rerun()
         else:
             st.warning("⚠️ Không thể lưu lịch sử. Xem lỗi phía trên.")
 
@@ -118,8 +139,11 @@ with tab1:
 
 with tab_history:
     st.subheader("📜 Lịch Sử Tra Cứu (10 lần mới nhất)")
-    history_df = get_history()
-    if not history_df.empty:
-        st.dataframe(history_df, use_container_width=True)
+    if not MYSQL_AVAILABLE:
+        st.warning("⚠️ Chưa kết nối được MySQL. Để sử dụng tính năng lưu lịch sử, hãy cấu hình MySQL trong Settings → Secrets trên Streamlit Cloud.")
     else:
-        st.info("Chưa có lịch sử tra cứu nào.")
+        history_df = get_history()
+        if not history_df.empty:
+            st.dataframe(history_df, use_container_width=True)
+        else:
+            st.info("Chưa có lịch sử tra cứu nào.")
