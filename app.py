@@ -3,7 +3,7 @@ import yfinance as yf
 import pandas as pd
 import numpy as np
 import plotly.graph_objects as go
-from datetime import date
+from datetime import date, timedelta
 
 # ==========================================
 # CẤU HÌNH TRANG (PAGE CONFIG)
@@ -162,7 +162,30 @@ risk_free_rate = st.sidebar.number_input("Lãi suất phi rủi ro (%/năm)", mi
 st.sidebar.markdown("---")
 st.sidebar.markdown("#### **Khoảng thời gian**")
 start_date = st.sidebar.date_input("Ngày bắt đầu", date(2023, 1, 1))
+
+# Xử lý nếu ngày bắt đầu rơi vào cuối tuần (Thứ 7 hoặc Chủ nhật)
+# → Tự động tiến tới ngày Thứ 2 (ngày giao dịch đầu tiên của tuần kế tiếp)
+original_start_date = start_date
+if start_date.weekday() == 5:  # Thứ 7
+    start_date = start_date + timedelta(days=2)
+elif start_date.weekday() == 6:  # Chủ nhật
+    start_date = start_date + timedelta(days=1)
+
+if start_date != original_start_date:
+    st.sidebar.info(f"📅 Ngày bắt đầu ({original_start_date.strftime('%d/%m/%Y')}) rơi vào cuối tuần. Tự động điều chỉnh về **{start_date.strftime('%d/%m/%Y')}** (Thứ 2 - ngày giao dịch đầu tuần).")
+
 end_date = st.sidebar.date_input("Ngày kết thúc", date.today())
+
+# Xử lý nếu ngày kết thúc rơi vào cuối tuần (Thứ 7 hoặc Chủ nhật)
+# → Tự động lùi về ngày Thứ 6 (ngày giao dịch cuối cùng trong tuần)
+original_end_date = end_date
+if end_date.weekday() == 5:  # Thứ 7
+    end_date = end_date - timedelta(days=1)
+elif end_date.weekday() == 6:  # Chủ nhật
+    end_date = end_date - timedelta(days=2)
+
+if end_date != original_end_date:
+    st.sidebar.info(f"📅 Ngày kết thúc ({original_end_date.strftime('%d/%m/%Y')}) rơi vào cuối tuần. Tự động điều chỉnh về **{end_date.strftime('%d/%m/%Y')}** (Thứ 6 - ngày giao dịch cuối tuần).")
 
 tickers = [ticker1, ticker2, ticker3]
 weights = np.array([w1, w2, w3]) / 100
